@@ -224,7 +224,7 @@ void UDrGlassConsoleMenu::FillDepth1() {
   TArray<UWidget*> Chain;
   for (int32 I = 0; I < Names.Num(); ++I) {
     UDrListRow* Row = WidgetTree->ConstructWidget<UDrListRow>();
-    Row->SetContent(FText::FromString(Names[I]), FText::GetEmpty(), IsSettings() ? FText::GetEmpty() : FText::AsNumber(UE_ARRAY_COUNT(Prefixes)));
+    Row->SetContent(FText::FromString(Names[I]), FText::GetEmpty(), IsSettings() ? FText::GetEmpty() : FText::AsNumber(static_cast<int32>(UE_ARRAY_COUNT(Prefixes))));
     Row->SetIsSelectable(true);
     Row->ActionHints = {{OpenHint, EKeys::Gamepad_FaceButton_Bottom, EKeys::Enter, LOCTEXT("HintOpen", "열기")}};
     Row->OnClicked().AddWeakLambda(this, [this, I] {
