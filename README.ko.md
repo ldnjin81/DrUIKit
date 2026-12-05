@@ -65,6 +65,8 @@
 
 ## 스타일
 
+스타일 선택, 역할 토큰과 조작 검수 기준은 [Dr UI v1.1 적용 기준](Docs/DR-UI-V1.1.md)을 참고한다.
+
 스타일은 `Tokens/tokens.json`(디자인 토큰, 밝게·어둡게)과 `Tokens/style.json`(id·이름·글꼴·투명도 설정을 따를 채움 토큰·기본 테두리 두께)을 가진 켜진 플러그인이다. 코어가 시작할 때 모두 읽고, 테마 id는 `<스타일>-light`·`<스타일>-dark`다. 글꼴은 TTF 경로(`{plugin}`, `{plugin:이름}`, `{engine}`)로 지정하고, 한글이 없는 글꼴은 `hangul` 서체로 한국어 글자만 대신 그린다. `style.json`의 `images`로 색 토큰 대신 그림을 쓸 수 있다: `ground`는 화면 바탕(`fit: cover`, 비율 유지·가득 채움), 그 밖의 토큰은 그 토큰으로 채우는 표면을 9분할(`margin`은 이미지 픽셀, `scale`은 화면 배율, 얇은 표면이면 테두리를 줄여 그림)로 칠하고, 내용은 `padding`(안전 여백, 없으면 `margin`) 안쪽에 둔다. 경로의 `{mode}`는 `light`·`dark`로 바뀌고, PNG·JPG를 처음 쓸 때 텍스처로 만든다(에셋 없음). 그림으로 칠하는 표면은 뒤 흐림·반사광을 그리지 않는다. 패키지에 넣으려면 `DrUIGlass`처럼 `Tokens/`(와 글꼴·`Images/`)를 `RuntimeDependencies`로 함께 넣는다.
 
 | 플랫(밝게) | 네오 브루탈리즘(밝게) |

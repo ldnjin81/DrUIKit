@@ -67,6 +67,8 @@ Every component can be driven with a gamepad or keyboard alone.
 
 ## Styles
 
+See [Dr UI v1.1 design guidance](Docs/DR-UI-V1.1.md) for style choices, token roles, and control verification.
+
 A style is any enabled plugin with `Tokens/tokens.json` (design tokens, light and dark) and `Tokens/style.json` (id, name, fonts, which fills follow the transparency setting, base border width). The core loads every style at startup; theme ids are `<style>-light` and `<style>-dark`. Fonts are TTF paths: `{plugin}`, `{plugin:Name}` or `{engine}`, plus an optional `hangul` typeface for Korean glyphs. `style.json` can also map tokens to images under `images`: `ground` is the screen backdrop (`fit: cover`, keeps aspect and fills), any other token paints surfaces filled with that token as a 9-slice (`margin` in image pixels, `scale` for on-screen size; the frame shrinks to fit thin surfaces), and content stays inside `padding` (the safe area, defaults to `margin`). `{mode}` in the path becomes `light` or `dark`, and PNG/JPG files are turned into textures on first use (no assets). Image surfaces skip backdrop blur and the top highlight. To ship a style in a packaged game, stage its `Tokens/` (and fonts and `Images/`) with `RuntimeDependencies`, as `DrUIGlass` does.
 
 | Flat (light) | Neo-brutalism (light) |
