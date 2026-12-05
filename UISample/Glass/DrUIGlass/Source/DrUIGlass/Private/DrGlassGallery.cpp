@@ -1598,7 +1598,7 @@ void UDrGlassGallery::NativeDestruct() {
 bool UDrGlassGallery::CaptureStep(float DeltaTime) {
   // 스타일 × 밝게·어둡게 × 페이지마다: 적용 → 30프레임 기다림(레이아웃·글꼴 안정) → 찍기.
   // 페이지가 화면보다 길면 끝까지 내린 화면을 한 장 더(_<페이지>b).
-  // 이어서 밝은 테마 첫 페이지를 투명도 0·1로 한 장씩(투명도 조절 확인). 다 찍으면 종료.
+  // 이어서 밝은 테마의 투명도 0·1과 오버레이 5종, 마지막으로 선택한 테마별 콘솔 메뉴를 찍는다.
   // 시간이 아니라 프레임으로 센다: 화면 없이 렌더링(-RenderOffscreen)하면 틱 시간이 실제와 맞지 않았다.
   if (CaptureThemes.IsEmpty()) {
     FString Only;
@@ -1609,13 +1609,14 @@ bool UDrGlassGallery::CaptureStep(float DeltaTime) {
       if (OnlyIds.IsEmpty() || !StyleIds.IsValidIndex(Style) || OnlyIds.Contains(StyleIds[Style].ToString())) CaptureThemes.Append({{Style, 0}, {Style, 1}});
   }
   static const float Transparencies[] = {0.f, 1.f};
-  // 마지막으로 열어야 보이는 층(바텀시트·코치마크·팝오버)을 밝은 테마 마지막 페이지에서 한 장씩.
+  const TFunction<void(bool)> ToggleConsole = [this](bool bOn) { if (ConsoleMenu) { if (bOn) ConsoleMenu->Open(); else ConsoleMenu->Close(); } };
+  // 기존 오버레이는 밝은 테마에서 한 장씩 찍는다.
   struct FOverlayShot { const TCHAR* Name; TFunction<void(bool)> Toggle; };
   const FOverlayShot Overlays[] = {
     {TEXT("sheet"), [this](bool bOn) { if (Sheet) { if (bOn) Sheet->Open(); else Sheet->Close(); } }},
     {TEXT("coach"), [this](bool bOn) { if (Coach) { if (bOn) Coach->Start(); else Coach->Finish(true); } }},
     {TEXT("popover"), [this](bool bOn) { if (PopoverDemo) { if (bOn) PopoverDemo->Open(); else PopoverDemo->Close(); } }},
-    {TEXT("console"), [this](bool bOn) { if (ConsoleMenu) { if (bOn) ConsoleMenu->Open(); else ConsoleMenu->Close(); } }},
+    {TEXT("console"), ToggleConsole},
     {TEXT("confirm"), [this](bool bOn) {
        UDrUIFlowSubsystem* Flow = UDrUIFlowSubsystem::Get(this);
        if (!Flow) return;
@@ -1628,35 +1629,56 @@ bool UDrGlassGallery::CaptureStep(float DeltaTime) {
   const int32 Total = ThemeShots + UE_ARRAY_COUNT(Transparencies);
   CaptureWait -= 1.f;
   if (CaptureWait > 0.f) return true;
+  const auto ThemeName = [this](const TPair<int32, int32>& Theme) {
+    return FString::Printf(TEXT("%s-%s"), StyleIds.IsValidIndex(Theme.Key) ? *StyleIds[Theme.Key].ToString() : TEXT("glass"), Theme.Value ? TEXT("dark") : TEXT("light"));
+  };
   if (CaptureIndex >= Total) {
     const int32 Extra = CaptureIndex - Total;
-    if (Extra >= UE_ARRAY_COUNT(Overlays)) { FPlatformMisc::RequestExit(false, TEXT("DrUIGalleryCapture")); return false; }
+    const int32 ConsoleIndex = Extra - UE_ARRAY_COUNT(Overlays);
+    const bool bConsoleShot = ConsoleIndex >= 0;
+    if (bConsoleShot && !CaptureThemes.IsValidIndex(ConsoleIndex)) { FPlatformMisc::RequestExit(false, TEXT("DrUIGalleryCapture")); return false; }
+    const TPair<int32, int32> CaptureTheme = bConsoleShot ? CaptureThemes[ConsoleIndex] : TPair<int32, int32>(0, 0);
+    const TFunction<void(bool)>& Toggle = bConsoleShot ? ToggleConsole : Overlays[Extra].Toggle;
     const int32 OverlayPage = 9;  // 2차·탐색(바텀시트·코치마크·팝오버가 있는 페이지)
     if (!bCaptureShotPending) {
-      SelectTheme(0, 0);
+      SelectTheme(CaptureTheme.Key, CaptureTheme.Value);
       HandleTransparency(.5f);
       if (TransparencySlider) TransparencySlider->SetValue(.5f);
       ShowPage(OverlayPage);
       // 즉시 끝으로(ScrollToEnd는 다음 틱에 처리되어 코치마크의 '대상 보이게 굴리기'를 덮는다).
       if (UScrollBox* Scroll = Cast<UScrollBox>(Pages->GetWidgetAtIndex(OverlayPage))) Scroll->SetScrollOffset(Scroll->GetScrollOffsetOfEnd());
-      Overlays[Extra].Toggle(true);
+      Toggle(true);
+      if (bConsoleShot) {
+        // 메뉴를 연 프레임이 지난 뒤 실제 Slate 버튼에 탐색 포커스를 준다.
+        FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Frames = 3](float) mutable {
+          if (--Frames > 0) return true;
+          if (ConsoleMenu) DrUIInput::FocusWidget(ConsoleMenu->GetDepth1Row(0));
+          return false;
+        }));
+      }
       bCaptureShotPending = true;
       CaptureWait = 40.f;
       return true;
     }
-    FScreenshotRequest::RequestScreenshot(FPaths::ScreenShotDir() / FString::Printf(TEXT("DrUIGallery_overlay_%s.png"), Overlays[Extra].Name), true, false);
+    const FString ShotName = bConsoleShot ? FString::Printf(TEXT("DrUIGallery_console_%s.png"), *ThemeName(CaptureTheme))
+                                         : FString::Printf(TEXT("DrUIGallery_overlay_%s.png"), Overlays[Extra].Name);
+    if (bConsoleShot) {
+      const UWidget* FirstRow = ConsoleMenu ? ConsoleMenu->GetDepth1Row(0) : nullptr;
+      UE_CLOG(!FirstRow || (!FirstRow->HasFocusedDescendants() && !FirstRow->HasKeyboardFocus()), LogTemp, Warning,
+        TEXT("콘솔 메뉴 캡처에서 첫 행에 포커스가 없습니다 (%s)."), *ShotName);
+    }
+    FScreenshotRequest::RequestScreenshot(FPaths::ScreenShotDir() / ShotName, true, false);
     bCaptureShotPending = false;
     ++CaptureIndex;
     // 찍기 요청은 다음 프레임에 처리되므로 닫기는 조금 뒤에.
-    const TFunction<void(bool)> Close = Overlays[Extra].Toggle;
-    FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [Close, Frames = 3](float) mutable { if (--Frames > 0) return true; Close(false); return false; }));
+    FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [Close = Toggle, Frames = 3](float) mutable { if (--Frames > 0) return true; Close(false); return false; }));
     CaptureWait = 15.f;
     return true;
   }
   const bool bTransparencyShot = CaptureIndex >= ThemeShots;
   const int32 ThemeIndex = bTransparencyShot ? 0 : CaptureIndex / GetPageCount();
   const TPair<int32, int32> CaptureTheme = bTransparencyShot ? TPair<int32, int32>(0, 0) : CaptureThemes[ThemeIndex];
-  const FString Theme = FString::Printf(TEXT("%s-%s"), StyleIds.IsValidIndex(CaptureTheme.Key) ? *StyleIds[CaptureTheme.Key].ToString() : TEXT("glass"), CaptureTheme.Value ? TEXT("dark") : TEXT("light"));
+  const FString Theme = ThemeName(CaptureTheme);
   const int32 Page = bTransparencyShot ? 0 : CaptureIndex % GetPageCount();
   UScrollBox* PageScroll = Pages ? Cast<UScrollBox>(Pages->GetWidgetAtIndex(Page)) : nullptr;
   if (!bCaptureShotPending) {
