@@ -1,5 +1,6 @@
 // 상태 판정, C++ 버튼이 CommonUI 내부 버튼으로 감싸지는지(마우스 누름), 움직임 계산, 테마 토큰, 스타일 로더(CSS 값 읽기·불러온 스타일이 모든 토큰을 가짐), 표면 품질 단계·투명도·테두리 두께, 표시 그리기·스위치 손잡이·슬라이더 채움, 배지 숫자·진행 링 원호·스켈레톤 깜빡임 계산, 스낵바 차례, 게임패드(입력 뜻·패드별 키 이름·키 모양·포커스 링·칸 격자 넘김·능력치 비교·피드백 세기), 입력 글자 수 제한·수평 선택기 이동, 파이 메뉴 방향, 페이지 점 배치, 버튼 프롬프트 키 이름, 순차 등장 진행, 쿨다운 표시, 글자 등장·데이터 표시 계산을 검증한다.
 #if WITH_DEV_AUTOMATION_TESTS
+#include "../Widgets/DrUIContrast.h"
 #include "Core/DrUIFeedback.h"
 #include "Core/DrUIInput.h"
 #include "Core/DrUIMotion.h"
@@ -205,6 +206,32 @@ bool FDrUIStatusMathTest::RunTest(const FString&) {
   TestEqual(TEXT("작은 스피너 조각은 최소 2.5"), UDrSpinner::AutoPieceSize(4.f), 2.5f);
   TestEqual(TEXT("큰 스피너 조각은 최대 6"), UDrSpinner::AutoPieceSize(30.f), 6.f);
   TestTrue(TEXT("스켈레톤 불투명도 .18~.32"), Low >= .179f && High <= .321f && High - Low > .1f);
+  return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDrUIStatusReduceMotionTest, "DrUIKit.Core.Status.ReduceMotion", DrUIKitTestFlags)
+bool FDrUIStatusReduceMotionTest::RunTest(const FString&) {
+  UDrUIThemeSubsystem* Subsystem = UDrUIThemeSubsystem::Get();
+  if (!TestNotNull(TEXT("테마 서브시스템"), Subsystem)) return false;
+  const bool bWasReduced = Subsystem->IsReduceMotion();
+  UDrProgressBar* Bar = NewObject<UDrProgressBar>();
+  UDrSpinner* Spinner = NewObject<UDrSpinner>();
+  const TSharedRef<SWidget> BarWidget = Bar->TakeWidget();
+  const TSharedRef<SWidget> SpinnerWidget = Spinner->TakeWidget();
+  const FChildren* Children = SpinnerWidget->GetChildren();
+  if (!TestEqual(TEXT("움직이는 스피너와 정지 표시 두 슬롯"), Children->Num(), 2)) return false;
+  const TSharedRef<const SWidget> Moving = Children->GetChildAt(0);
+  const TSharedRef<const SWidget> Still = Children->GetChildAt(1);
+
+  Subsystem->SetReduceMotion(true);
+  TestFalse(TEXT("이미 표시 중인 막대의 엔진 애니메이션을 끔"), Bar->GetWidgetStyle().EnableFillAnimation);
+  TestTrue(TEXT("움직이는 스피너는 공간을 유지하며 숨음"), Moving->GetVisibility() == EVisibility::Hidden);
+  TestTrue(TEXT("정지 스피너가 표시됨"), Still->GetVisibility().IsVisible());
+  Subsystem->SetReduceMotion(false);
+  TestTrue(TEXT("이미 표시 중인 막대의 엔진 애니메이션을 켬"), Bar->GetWidgetStyle().EnableFillAnimation);
+  TestTrue(TEXT("움직이는 스피너가 돌아옴"), Moving->GetVisibility().IsVisible());
+  TestTrue(TEXT("정지 스피너가 숨음"), Still->GetVisibility() == EVisibility::Collapsed);
+  Subsystem->SetReduceMotion(bWasReduced);
   return true;
 }
 
@@ -450,6 +477,30 @@ bool FDrUIStylesCompleteTest::RunTest(const FString&) {
         TestEqual(Id + TEXT(" body는 스타일 글꼴"), Theme->MakeFont(DrUITokens::Body).CompositeFont, Theme->RuntimeFont);
     }
     if (Info.Id == TEXT("neu")) TestEqual(TEXT("뉴모피즘 shadow-glass는 두 겹"), Themes[0]->GetShadowLayers(DrUITokens::ShadowGlass).Num(), 2);
+  }
+  return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDrUIButtonLabelContrastTest, "DrUIKit.Style.ButtonLabelContrast", DrUIKitTestFlags)
+bool FDrUIButtonLabelContrastTest::RunTest(const FString&) {
+  for (const FString& Plugin : DrUIStyle::FindStylePlugins()) {
+    FString Error;
+    const TArray<UDrUITheme*> Themes = DrUIStyle::LoadPluginStyle(Plugin, GetTransientPackage(), Error);
+    for (const UDrUITheme* Theme : Themes) {
+      for (FName Token : {DrUITokens::Accent, DrUITokens::Danger, DrUITokens::Success}) {
+        const FLinearColor Fill = Theme->GetColor(Token);
+        if (Fill.A < 1.f || Theme->Images.Contains(Token) || Theme->TranslucentTokens.Contains(Token)) continue;
+        const bool bHasInteractionTint = Token != DrUITokens::Success;
+        const FName InkToken = DrUIContrast::OnSolidFill(*Theme, Fill, bHasInteractionTint);
+        const FLinearColor Ink = Theme->GetColor(InkToken);
+        const FString Context = FString::Printf(TEXT("%s %s"), *Theme->ThemeId.ToString(), *Token.ToString());
+        TestTrue(Context + TEXT(" 기본 글자 대비 4.5:1"), DrUIContrast::Ratio(Ink, Fill) >= 4.5f);
+        if (bHasInteractionTint) {
+          TestTrue(Context + TEXT(" 호버 글자 대비 4.5:1"), DrUIContrast::Ratio(Ink, Fill * DrUIContrast::HoverTint) >= 4.5f);
+          TestTrue(Context + TEXT(" 눌림 글자 대비 4.5:1"), DrUIContrast::Ratio(Ink, Fill * DrUIContrast::PressedTint) >= 4.5f);
+        }
+      }
+    }
   }
   return true;
 }

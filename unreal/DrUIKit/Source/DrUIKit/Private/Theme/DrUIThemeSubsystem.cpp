@@ -62,6 +62,12 @@ TArray<FName> UDrUIThemeSubsystem::GetThemeIds() const {
 
 void UDrUIThemeSubsystem::SetSurfaceQuality(EDrUISurfaceQuality Quality) { SurfaceQuality = Quality; Broadcast(); }
 
+void UDrUIThemeSubsystem::SetReduceMotion(bool bReduce) {
+  if (bReduceMotion == bReduce) return;
+  bReduceMotion = bReduce;
+  Broadcast();
+}
+
 void UDrUIThemeSubsystem::SetSurfaceTransparency(float Transparency) {
   const float Clamped = FMath::Clamp(Transparency, 0.f, 1.f);
   if (FMath::IsNearlyEqual(Clamped, SurfaceTransparency)) return;

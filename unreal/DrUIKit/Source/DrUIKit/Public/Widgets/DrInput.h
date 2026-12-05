@@ -58,6 +58,7 @@ protected:
 
   virtual TSharedRef<SWidget> RebuildWidget() override;
   virtual void NativeOnInitialized() override;
+  virtual void NativeConstruct() override;
   virtual void NativeDestruct() override;
   virtual void NativeOnMouseEnter(const FGeometry& Geometry, const FPointerEvent& Event) override;
   virtual void NativeOnMouseLeave(const FPointerEvent& Event) override;
@@ -76,6 +77,7 @@ protected:
 
 private:
   void BindInput();
+  bool IsFieldFocusRingVisible() const;
   void SetInputText(const FText& InText);
   UWidget* GetInputWidget() const;
   UFUNCTION() void HandleInputChanged(const FText& InText);
@@ -84,6 +86,7 @@ private:
   /** 기본 구성 전에 SetText한 값(구성 직후 넣는다). */
   FText PendingText;
   bool bHovered = false, bFocused = false, bBound = false, bWasEnabled = true, bClamping = false;
+  bool bFocusFromPointer = false, bWasFocusRingVisible = false;
   FDelegateHandle ThemeHandle;
 };
 

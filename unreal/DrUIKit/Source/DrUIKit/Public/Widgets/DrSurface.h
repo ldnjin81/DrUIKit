@@ -45,12 +45,19 @@ public:
   float ResolveBlur() const;
   /** 지금 칠할 테두리 두께(테마 기본 두께 반영). 테스트용으로 공개. */
   float ResolveStrokeWidth() const;
+  /** 상호작용 상태를 칠하는 부품에서 포커스 링과 그림 위 상태 테두리를 고른다. ApplyTheme 전에 지정한다. */
+  void SetStateOutline(bool bInFocusRing, bool bInStrokeOverImage) {
+    bFocusRing = bInFocusRing;
+    bStrokeOverImage = bInStrokeOverImage;
+  }
   void ApplyTheme();
 protected:
   virtual void SynchronizeProperties() override;
   virtual TSharedRef<SWidget> RebuildWidget() override;
   virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 private:
+  bool bFocusRing = false;
+  bool bStrokeOverImage = false;
   TSharedPtr<SBackgroundBlur> Blur;
   TSharedPtr<SDrSurfaceDecor> Shadow;
   TSharedPtr<SDrSurfaceBorder> SurfaceBorder;

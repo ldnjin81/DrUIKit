@@ -1,4 +1,5 @@
 #include "Widgets/DrButton.h"
+#include "DrUIContrast.h"
 #include "Blueprint/WidgetTree.h"
 #include "Core/DrUIFeedback.h"
 #include "Components/HorizontalBox.h"
@@ -54,6 +55,7 @@ FDrUIStateInputs UDrButton::GetStateInputs() const {
 
 void UDrButton::ApplyVisualState() {
   if (!Surface || !LabelText) return;
+  const FDrUIStateInputs Inputs = GetStateInputs();
   FName Fill = TEXT("accent"), Ink = TEXT("on-accent"), Stroke = NAME_None;
   switch (Variant) {
   case EDrButtonVariant::Secondary: Fill = TEXT("glass-strong"); Ink = TEXT("ink"); Stroke = TEXT("glass-stroke"); break;
@@ -65,22 +67,31 @@ void UDrButton::ApplyVisualState() {
   switch (VisualState) {
   case EDrUIState::Disabled: Fill = TEXT("hairline"); Ink = TEXT("ink-faint"); Stroke = NAME_None; break;
   case EDrUIState::Success: Fill = TEXT("success"); Ink = TEXT("on-accent"); break;
-  case EDrUIState::Error: Fill = TEXT("glass-strong"); Ink = TEXT("danger"); Stroke = TEXT("danger"); break;
-  case EDrUIState::Selected: Fill = TEXT("glass-strong"); Ink = TEXT("ink"); Stroke = TEXT("ink"); break;
+  case EDrUIState::Error: Fill = DrUITokens::GlassStrong; Ink = DrUITokens::Ink; Stroke = DrUITokens::Danger; break;
+  case EDrUIState::Selected:
+  case EDrUIState::Hover:
+  case EDrUIState::Pressed:
+    if (Inputs.bSelected) {
+      Fill = DrUITokens::GlassStrong;
+      Ink = DrUITokens::Ink;
+      Stroke = DrUITokens::Ink;
+    }
+    break;
   default: break;
   }
-  Surface->FillToken = Fill.IsNone() ? TEXT("glass") : Fill;
+  Surface->FillToken = Fill;
   Surface->FillStrongToken = NAME_None;
   Surface->StrokeToken = Stroke;
-  Surface->StrokeWidth = VisualState == EDrUIState::Focus ? 2.f : 1.f;
-  // 포커스 링: 채움이 진한 버튼(Primary·Destructive)은 focus 색이 채움(accent)과 같아 안 보이므로 ink로.
-  const bool bSolid = Variant == EDrButtonVariant::Primary || Variant == EDrButtonVariant::Destructive;
-  if (VisualState == EDrUIState::Focus) Surface->StrokeToken = bSolid ? TEXT("ink") : TEXT("focus");
+  Surface->StrokeWidth = 1.f;
+  Surface->SetStateOutline(DrUIState::IsFocusRingVisible(Inputs), Stroke == DrUITokens::Ink || Stroke == DrUITokens::Danger);
   Surface->ApplyTheme();
   // 호버는 살짝 밝게, 눌림은 살짝 어둡게(채움 색은 같은 토큰).
+  if (Ink == DrUITokens::OnAccent && !Surface->HasFillImage() && Surface->ResolveFill().A >= 1.f)
+    Ink = DrUIContrast::OnSolidFill(UDrUIThemeSubsystem::Current(), Surface->ResolveFill(), Fill != DrUITokens::Success);
+  const float Tint = VisualState == EDrUIState::Hover ? DrUIContrast::HoverTint
+    : VisualState == EDrUIState::Pressed ? DrUIContrast::PressedTint : 1.f;
   Surface->SetContentColorAndOpacity(FLinearColor::White);
-  Surface->SetBrushColor(VisualState == EDrUIState::Hover ? FLinearColor(1.08f, 1.08f, 1.08f) : VisualState == EDrUIState::Pressed ? FLinearColor(.92f, .92f, .92f) : FLinearColor::White);
-  if (Variant == EDrButtonVariant::Ghost && VisualState != EDrUIState::Error && VisualState != EDrUIState::Selected) Surface->SetBrushColor(FLinearColor::Transparent);
+  Surface->SetBrushColor(FLinearColor(Tint, Tint, Tint));
   LabelText->ColorToken = Ink;
   LabelText->ApplyTheme();
   LabelText->SetText(Text);
