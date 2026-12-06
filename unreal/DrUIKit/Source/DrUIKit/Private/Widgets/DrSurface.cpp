@@ -1,4 +1,5 @@
 #include "Widgets/DrSurface.h"
+#include "DrUIContrast.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Theme/DrUIThemeSubsystem.h"
 #include "Core/DrUIDraw.h"
@@ -104,6 +105,10 @@ public:
   bool bPill = false;
   /** 테마 이미지로 칠할 때의 9분할 브러시(그때 SBorder 자체 브러시는 비운다). */
   TOptional<FSlateBrush> ImageBrush;
+  TOptional<FSlateRoundedBoxBrush> ImageOutline;
+  float FocusWidth = 0.f;
+  FLinearColor FocusColor = FLinearColor::Transparent;
+  FLinearColor FocusEdgeColor = FLinearColor::Transparent;
   /** 내용 안전 여백(그림 테두리·장식을 피할 만큼). 내용 여백(Padding)이 이보다 작은 변만 그 차이를 더 띄운다. */
   FMargin SafeInset;
 
@@ -122,14 +127,29 @@ public:
   virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle& Style, bool bParentEnabled) const override {
     const FVector2f Size = Geometry.GetLocalSize();
     if (ImageBrush) PaintNineSlice(Geometry, Out, LayerId, Style);
+    if (ImageOutline)
+      FSlateDrawElement::MakeBox(Out, LayerId, Geometry.ToPaintGeometry(), &ImageOutline.GetValue(), ESlateDrawEffect::None, Style.GetColorAndOpacityTint());
     const int32 MaxLayer = SBorder::OnPaint(Args, Geometry, Culling, Out, LayerId, Style, bParentEnabled);
     const float R = bPill ? Size.Y * .5f : FMath::Min(Radius, FMath::Min(Size.X, Size.Y) * .5f);
-    if (HighlightColor.A <= 0.f || Size.X <= 2.f * R) return MaxLayer;
-    // 윗변의 곧은 부분에만 1px 선(모서리 곡선 앞에서 멈춤).
-    const float Inset = FMath::Max(R * .7f, 2.f);
-    const TArray<FVector2f> Line = {FVector2f(Inset, .75f), FVector2f(Size.X - Inset, .75f)};
-    FSlateDrawElement::MakeLines(Out, LayerId, Geometry.ToPaintGeometry(), Line, ESlateDrawEffect::None, HighlightColor * Style.GetColorAndOpacityTint(), true, 1.f);
-    return MaxLayer;
+    if (HighlightColor.A > 0.f && Size.X > 2.f * R) {
+      // 윗변의 곧은 부분에만 1px 선(모서리 곡선 앞에서 멈춤).
+      const float Inset = FMath::Max(R * .7f, 2.f);
+      const TArray<FVector2f> Line = {FVector2f(Inset, .75f), FVector2f(Size.X - Inset, .75f)};
+      FSlateDrawElement::MakeLines(Out, LayerId, Geometry.ToPaintGeometry(), Line, ESlateDrawEffect::None, HighlightColor * Style.GetColorAndOpacityTint(), true, 1.f);
+    }
+    if (FocusWidth <= 0.f || !ShouldBeEnabled(bParentEnabled)) return MaxLayer;
+    const float FocusCenter = FocusWidth * 1.5f;
+    const float EdgeWidth = FocusWidth * .5f;
+    const float EdgeCenter = FocusCenter + (FocusWidth + EdgeWidth) * .5f;
+    const FLinearColor Tint = Style.GetColorAndOpacityTint();
+    const float LayoutScale = Geometry.GetAccumulatedLayoutTransform().GetScale();
+    const auto PaintRing = [&](float Distance, float Width, const FLinearColor& Color) {
+      const TArray<FVector2f> Path = DrUIDraw::RoundedRectPath(-FVector2f(Distance), Size + FVector2f(2.f * Distance), R + Distance);
+      FSlateDrawElement::MakeLines(Out, MaxLayer + 1, Geometry.ToPaintGeometry(), Path, ESlateDrawEffect::None, Color * Tint, true, Width * LayoutScale);
+    };
+    PaintRing(EdgeCenter, EdgeWidth, FocusEdgeColor);
+    PaintRing(FocusCenter, FocusWidth, FocusColor);
+    return MaxLayer + 1;
   }
 private:
   /**
@@ -221,7 +241,7 @@ void UDrSurface::ApplyTheme() {
   // 알약(radius-pill = 999)은 반경을 그대로 쓰면 마름모처럼 그려진다. 높이의 절반으로 둥글린다.
   const bool bPill = Radius >= 500.f;
   if (bPill) Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::HalfHeightRadius;
-  // 채움 토큰에 이미지가 있으면 9분할 그림(테두리도 그림이 맡는다).
+  // 9분할 그림은 기본 테두리를 포함한다. 조작 부품의 상태 테두리는 따로 얹을 수 있다.
   FSlateBrush ImageBrush;
   const bool bImage = Theme.MakeImageBrush(ResolveFillToken(), ImageBrush);
   if (bImage) SetBrush(FSlateNoResource());  // 그림은 SDrSurfaceBorder가 크기에 맞춰 그린다
@@ -240,6 +260,27 @@ void UDrSurface::ApplyTheme() {
     SurfaceBorder->HighlightColor = HighlightToken.IsNone() || bImage ? FLinearColor::Transparent : Theme.GetColor(HighlightToken);
     SurfaceBorder->Radius = Radius;
     SurfaceBorder->bPill = bPill;
+    SurfaceBorder->ImageOutline.Reset();
+    if (bImage && bStrokeOverImage && !StrokeToken.IsNone()) {
+      SurfaceBorder->ImageOutline.Emplace(FLinearColor::Transparent, Radius, Stroke, ResolveStrokeWidth());
+      SurfaceBorder->ImageOutline->OutlineSettings.RoundingType = Brush.OutlineSettings.RoundingType;
+    }
+    SurfaceBorder->FocusWidth = bFocusRing ? Theme.GetSpacing(TEXT("space-1")) * .5f : 0.f;
+    if (bFocusRing) {
+      const FLinearColor Focus = Theme.GetColor(DrUITokens::Focus);
+      SurfaceBorder->FocusColor = Focus;
+      SurfaceBorder->FocusEdgeColor = FLinearColor::Transparent;
+      float BestRatio = -1.f;
+      for (FName Candidate : {DrUITokens::Ink, DrUITokens::Ground, DrUITokens::OnAccent, DrUITokens::OnChip}) {
+        if (const FLinearColor* Color = Theme.Colors.Find(Candidate)) {
+          const float Ratio = DrUIContrast::Ratio(*Color, Focus);
+          if (Ratio > BestRatio) {
+            SurfaceBorder->FocusEdgeColor = *Color;
+            BestRatio = Ratio;
+          }
+        }
+      }
+    }
     SurfaceBorder->Invalidate(EInvalidateWidgetReason::Paint);
   }
   if (Blur) {

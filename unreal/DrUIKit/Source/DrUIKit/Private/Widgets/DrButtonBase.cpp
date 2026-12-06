@@ -39,13 +39,14 @@ TSharedRef<SWidget> UDrButtonBase::RebuildWidget() {
 
 void UDrButtonBase::NativeOnInitialized() {
   Super::NativeOnInitialized();
-  if (UDrUIThemeSubsystem* Subsystem = UDrUIThemeSubsystem::Get())
-    ThemeHandle = Subsystem->OnThemeChanged.AddWeakLambda(this, [this](const UDrUITheme&) { ApplyVisualState(); });
   RefreshState();
 }
 
 void UDrButtonBase::NativeConstruct() {
   Super::NativeConstruct();
+  if (UDrUIThemeSubsystem* Subsystem = UDrUIThemeSubsystem::Get(); Subsystem && !ThemeHandle.IsValid())
+    ThemeHandle = Subsystem->OnThemeChanged.AddWeakLambda(this, [this](const UDrUITheme&) { ApplyVisualState(); });
+  RefreshState();
   if (HasShortcut()) DrUIInput::RegisterShortcutButton(this);
   if (UCommonInputSubsystem* Input = UCommonInputSubsystem::Get(GetOwningLocalPlayer()); Input && !InputHandle.IsValid())
     InputHandle = Input->OnInputMethodChangedNative.AddUObject(this, &ThisClass::HandleInputMethodChanged);

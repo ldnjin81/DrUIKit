@@ -7,6 +7,7 @@ class UDrSurface;
 class UDrText;
 class UDrSpinner;
 class UDrButtonPrompt;
+class UDrGlyph;
 
 UENUM(BlueprintType)
 enum class EDrButtonVariant : uint8 { Primary, Secondary, Ghost, Destructive };
@@ -39,6 +40,7 @@ protected:
   UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "DrUI") TObjectPtr<UDrText> LabelText;
   UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "DrUI") TObjectPtr<UDrSpinner> Spinner;
   UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "DrUI") TObjectPtr<UDrButtonPrompt> ShortcutPrompt;
+  UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "DrUI") TObjectPtr<UDrGlyph> ErrorGlyph;
 
   virtual void BuildDefaultTree() override;
   virtual void ApplyVisualState() override;

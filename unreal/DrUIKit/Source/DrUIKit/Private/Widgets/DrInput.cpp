@@ -20,13 +20,15 @@
 
 namespace {
 /** 입력 칸 공통 칠하기: 평소 옅은 우물(hairline), 호버는 옅은 테두리, 포커스·열림은 2px 링, 오류는 빨간 테두리. */
-void PaintWell(UDrSurface* Well, bool bHovered, bool bActive, bool bError) {
+void PaintWell(UDrSurface* Well, bool bHovered, bool bActive, bool bError, bool bSeparateFocusRing = false, bool bShowFocusRing = false) {
   if (!Well) return;
   Well->FillToken = bActive ? DrUITokens::GlassStrong : DrUITokens::Hairline;
   Well->FillStrongToken = NAME_None;
   Well->BackdropToken = NAME_None;
-  Well->StrokeToken = bError ? DrUITokens::Danger : bActive ? DrUITokens::Focus : bHovered ? DrUITokens::InkFaint : NAME_None;
-  Well->StrokeWidth = bActive ? 2.f : bError ? 1.5f : 1.f;
+  const bool bActiveStroke = bActive && !bSeparateFocusRing;
+  Well->StrokeToken = bError ? DrUITokens::Danger : bActiveStroke ? DrUITokens::Focus : bHovered ? DrUITokens::InkFaint : NAME_None;
+  Well->StrokeWidth = bActiveStroke ? 2.f : bError ? 1.5f : 1.f;
+  Well->SetStateOutline(bShowFocusRing, bError);
   Well->ApplyTheme();
 }
 
@@ -84,7 +86,12 @@ TSharedRef<SWidget> UDrTextField::RebuildWidget() {
 void UDrTextField::NativeOnInitialized() {
   Super::NativeOnInitialized();
   BindInput();  // 위젯 블루프린트가 Input을 두었으면 여기서 잇는다
-  if (UDrUIThemeSubsystem* Subsystem = UDrUIThemeSubsystem::Get())
+  ApplyTheme();
+}
+
+void UDrTextField::NativeConstruct() {
+  Super::NativeConstruct();
+  if (UDrUIThemeSubsystem* Subsystem = UDrUIThemeSubsystem::Get(); Subsystem && !ThemeHandle.IsValid())
     ThemeHandle = Subsystem->OnThemeChanged.AddWeakLambda(this, [this](const UDrUITheme&) { ApplyTheme(); });
   ApplyTheme();
 }
@@ -147,12 +154,25 @@ void UDrTextField::HandleInputCommitted(const FText& InText, ETextCommit::Type) 
 
 void UDrTextField::NativeOnMouseEnter(const FGeometry& Geometry, const FPointerEvent& Event) { Super::NativeOnMouseEnter(Geometry, Event); bHovered = true; ApplyVisualState(); }
 void UDrTextField::NativeOnMouseLeave(const FPointerEvent& Event) { Super::NativeOnMouseLeave(Event); bHovered = false; ApplyVisualState(); }
-void UDrTextField::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent) { Super::NativeOnAddedToFocusPath(InFocusEvent); bFocused = true; ApplyVisualState(); }
+void UDrTextField::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent) {
+  Super::NativeOnAddedToFocusPath(InFocusEvent);
+  bFocused = true;
+  bFocusFromPointer = InFocusEvent.GetCause() == EFocusCause::Mouse;
+  ApplyVisualState();
+}
 void UDrTextField::NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent) { Super::NativeOnRemovedFromFocusPath(InFocusEvent); bFocused = false; ApplyVisualState(); }
+
+bool UDrTextField::IsFieldFocusRingVisible() const {
+  FDrUIStateInputs Inputs;
+  Inputs.bFocused = bFocused;
+  Inputs.bDisabled = !GetIsEnabled();
+  Inputs.bFocusVisible = !bFocusFromPointer || DrUIInput::GetLastInputKind() != EDrUIInputKind::Pointer;
+  return DrUIState::IsFocusRingVisible(Inputs);
+}
 
 void UDrTextField::NativeTick(const FGeometry& Geometry, float DeltaTime) {
   Super::NativeTick(Geometry, DeltaTime);
-  if (GetIsEnabled() != bWasEnabled) { bWasEnabled = GetIsEnabled(); ApplyVisualState(); }
+  if (GetIsEnabled() != bWasEnabled || IsFieldFocusRingVisible() != bWasFocusRingVisible) ApplyVisualState();
 }
 
 void UDrTextField::ApplyTheme() {
@@ -182,8 +202,9 @@ void UDrTextField::ApplyTheme() {
 void UDrTextField::ApplyVisualState() {
   const bool bEnabled = GetIsEnabled();
   bWasEnabled = bEnabled;
+  bWasFocusRingVisible = IsFieldFocusRingVisible();
   SetRenderOpacity(bEnabled ? 1.f : .4f);
-  PaintWell(Field, bHovered && bEnabled, bFocused && bEnabled, HasError());
+  PaintWell(Field, bHovered && bEnabled, bFocused && bEnabled, HasError(), true, bWasFocusRingVisible);
   if (LabelText) {
     LabelText->SetTokens(DrUITokens::Label, DrUITokens::Ink);
     LabelText->SetText(Label);
@@ -191,7 +212,7 @@ void UDrTextField::ApplyVisualState() {
   }
   const FText Shown = HasError() ? Error : Helper;
   if (HelperText) {
-    HelperText->SetTokens(DrUITokens::Caption, HasError() ? DrUITokens::Danger : DrUITokens::InkMuted);
+    HelperText->SetTokens(DrUITokens::Caption, HasError() ? DrUITokens::Ink : DrUITokens::InkMuted);
     HelperText->SetText(Shown);
   }
   if (CounterText) {

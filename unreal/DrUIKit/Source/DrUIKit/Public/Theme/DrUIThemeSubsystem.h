@@ -32,7 +32,7 @@ public:
   /** 0 불투명 ~ .5 테마 그대로 ~ 1 가장 투명. 바뀌면 다시 칠하라고 알린다. */
   void SetSurfaceTransparency(float Transparency);
   bool IsReduceMotion() const { return bReduceMotion; }
-  void SetReduceMotion(bool bReduce) { bReduceMotion = bReduce; }
+  void SetReduceMotion(bool bReduce);
   /** 글자 크기 배율(.8~2). 바뀌면 다시 칠하라고 알린다. */
   float GetTextScale() const { return TextScale; }
   void SetTextScale(float Scale);
@@ -47,7 +47,7 @@ public:
   bool IsUIHaptics() const { return bUIHaptics; }
   void SetUIHaptics(bool bOn) { bUIHaptics = bOn; }
 
-  /** 테마나 표면 품질·투명도가 바뀌면 알린다. DrUIKit 위젯은 이걸 받아 다시 칠한다. */
+  /** 테마나 표면 및 접근성 설정이 바뀌면 위젯에 알린다. */
   FDrUIOnThemeChanged OnThemeChanged;
 private:
   UPROPERTY(Transient) TArray<TObjectPtr<UDrUITheme>> Themes;

@@ -142,5 +142,7 @@ protected:
   virtual void SynchronizeProperties() override;
   virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 private:
+  TSharedPtr<SWidget> MovingSpinner;
+  TSharedPtr<SWidget> StillSpinner;
   FDelegateHandle ThemeHandle;
 };

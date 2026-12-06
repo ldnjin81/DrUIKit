@@ -119,19 +119,21 @@ public:
   FSlateRoundedBoxBrush Brush = PillBrush(FLinearColor::White);
   FLinearColor Color = FLinearColor::Blue;
   float Thickness = 6.f;
+  bool bStill = false;
   /** 엔진 UProgressBar의 끝없는 진행 여부(SetIsMarquee는 다시 칠하라는 알림이 없어 매번 읽는다). */
   TAttribute<bool> Active = false;
   virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(0.f, Thickness); }
   virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&, FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle& Style, bool) const override {
     if (!Active.Get()) return LayerId;
     const FVector2f Size = Geometry.GetLocalSize();
-    const float X = UDrProgressBar::MarqueeStart(FSlateApplication::Get().GetCurrentTime()) * Size.X;
+    const float Start = bStill ? .35f : UDrProgressBar::MarqueeStart(FSlateApplication::Get().GetCurrentTime());
+    const float X = Start * Size.X;
     FSlateDrawElement::MakeBox(Out, LayerId, Geometry.ToPaintGeometry(FVector2f(Size.X * .3f, Size.Y), FSlateLayoutTransform(FVector2f(X, 0.f))), &Brush, ESlateDrawEffect::None, Color * Style.GetColorAndOpacityTint());
     return LayerId;
   }
 private:
   EActiveTimerReturnType Animate(double, float) {
-    if (Active.Get()) Invalidate(EInvalidateWidgetReason::Paint);
+    if (Active.Get() && !bStill) Invalidate(EInvalidateWidgetReason::Paint);
     return EActiveTimerReturnType::Continue;
   }
 };
@@ -152,6 +154,7 @@ void UDrProgressBar::ApplyTheme() {
   if (Marquee) {
     Marquee->Color = Fill;
     Marquee->Thickness = Thickness;
+    Marquee->bStill = IsReduceMotion();
     Marquee->Invalidate(EInvalidateWidgetReason::Paint);
   }
 }
@@ -203,6 +206,7 @@ public:
   float Size = 40.f, Thickness = 4.f;
   FLinearColor TrackColor = FLinearColor::Gray, FillColor = FLinearColor::Blue;
   bool bIndeterminate = false;
+  bool bStill = false;
   FDrUISpring Shown;
   FSlateRoundedBoxBrush Cap = PillBrush(FLinearColor::White);
 
@@ -216,7 +220,7 @@ public:
     float Start = 0.f, Sweep = FMath::Clamp(Shown.Value, 0.f, 1.f);
     if (bIndeterminate) {
       // 1초에 한 바퀴, 호 길이 1/4.
-      Start = FMath::Fractional(float(FSlateApplication::Get().GetCurrentTime()));
+      Start = bStill ? 0.f : FMath::Fractional(float(FSlateApplication::Get().GetCurrentTime()));
       Sweep = .25f;
     }
     if (Sweep > 0.f) {
@@ -231,7 +235,7 @@ public:
   }
 private:
   EActiveTimerReturnType Animate(double, float DeltaTime) {
-    if (bIndeterminate || !Shown.IsSettled()) {
+    if (!bStill && (bIndeterminate || !Shown.IsSettled())) {
       Shown.Step(DeltaTime);
       Invalidate(EInvalidateWidgetReason::Paint);
     }
@@ -255,6 +259,8 @@ void UDrProgressRing::ApplyTheme() {
   Slate->FillColor = Theme.GetColor(FillToken);
   Slate->Thickness = Thickness;
   Slate->bIndeterminate = bIndeterminate;
+  Slate->bStill = IsReduceMotion();
+  if (Slate->bStill) Slate->Shown.Snap(Percent);
   if (Slate->Size != RingSize) { Slate->Size = RingSize; Slate->Invalidate(EInvalidateWidgetReason::Layout); }
   Slate->Invalidate(EInvalidateWidgetReason::Paint);
 }
@@ -333,6 +339,37 @@ void UDrSkeleton::ReleaseSlateResources(bool bReleaseChildren) {
 
 // ---------------------------------------------------------------- 스피너
 
+/** 움직임을 줄일 때 기존 스피너의 한 프레임을 대신 그린다. 크기는 엔진 스피너의 슬롯을 따른다. */
+class SDrStillSpinner : public SLeafWidget {
+public:
+  SLATE_BEGIN_ARGS(SDrStillSpinner) {}
+  SLATE_END_ARGS()
+  void Construct(const FArguments&, UDrSpinner* InOwner) {
+    Owner = InOwner;
+    // 상속된 SetImage·SetNumberOfPieces로 바꾼 값도 정지 표시에서 바로 읽는다.
+    ForceVolatile(true);
+  }
+  virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+  virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&, FSlateWindowElementList& Out,
+    int32 LayerId, const FWidgetStyle& Style, bool) const override {
+    const UDrSpinner* Spinner = Owner.Get();
+    if (!Spinner) return LayerId;
+    const FSlateBrush& Piece = Spinner->GetImage();
+    const int32 Count = FMath::Clamp(Spinner->GetNumberOfPieces(), 1, 25);
+    const FVector2D Offset = (Geometry.GetLocalSize() - Piece.ImageSize) * .5f;
+    const FLinearColor Tint = Piece.GetTint(Style) * Style.GetColorAndOpacityTint();
+    for (int32 I = 0; I < Count; ++I) {
+      const float Angle = 2.f * PI * I / Count;
+      const FVector2D Position = Offset + Offset * FVector2D(FMath::Sin(Angle), FMath::Cos(Angle));
+      const FSlateLayoutTransform Transform(float(I + 1) / Count, Position);
+      FSlateDrawElement::MakeBox(Out, LayerId, Geometry.ToPaintGeometry(Piece.ImageSize, Transform), &Piece, ESlateDrawEffect::None, Tint);
+    }
+    return LayerId;
+  }
+private:
+  TWeakObjectPtr<UDrSpinner> Owner;
+};
+
 UDrSpinner::UDrSpinner(const FObjectInitializer& Initializer) : Super(Initializer) {
   SetNumberOfPieces(8);
   SetRadius(8.f);
@@ -343,12 +380,21 @@ void UDrSpinner::ApplyTheme() {
   Piece.TintColor = FSlateColor(UDrUIThemeSubsystem::Current().GetColor(ColorToken));
   Piece.ImageSize = FVector2D(PieceSize > 0.f ? PieceSize : AutoPieceSize(GetRadius()));  // 기본 조각은 커서 작은 반경에서 서로 겹쳐 덩어리로 보인다.
   SetImage(Piece);
+  if (MovingSpinner && StillSpinner) {
+    const bool bStill = IsReduceMotion();
+    MovingSpinner->SetVisibility(bStill ? EVisibility::Hidden : EVisibility::HitTestInvisible);
+    StillSpinner->SetVisibility(bStill ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
+    StillSpinner->Invalidate(EInvalidateWidgetReason::Paint);
+  }
 }
 
 TSharedRef<SWidget> UDrSpinner::RebuildWidget() {
   if (UDrUIThemeSubsystem* Subsystem = UDrUIThemeSubsystem::Get(); Subsystem && !ThemeHandle.IsValid())
     ThemeHandle = Subsystem->OnThemeChanged.AddWeakLambda(this, [this](const UDrUITheme&) { ApplyTheme(); });
-  return Super::RebuildWidget();
+  MovingSpinner = Super::RebuildWidget();
+  StillSpinner = SNew(SDrStillSpinner, this);
+  ApplyTheme();
+  return SNew(SOverlay) + SOverlay::Slot()[MovingSpinner.ToSharedRef()] + SOverlay::Slot()[StillSpinner.ToSharedRef()];
 }
 
 void UDrSpinner::SynchronizeProperties() { ApplyTheme(); Super::SynchronizeProperties(); }
@@ -356,5 +402,7 @@ void UDrSpinner::SynchronizeProperties() { ApplyTheme(); Super::SynchronizePrope
 void UDrSpinner::ReleaseSlateResources(bool bReleaseChildren) {
   if (UDrUIThemeSubsystem* Subsystem = UDrUIThemeSubsystem::Get()) Subsystem->OnThemeChanged.Remove(ThemeHandle);
   ThemeHandle.Reset();
+  MovingSpinner.Reset();
+  StillSpinner.Reset();
   Super::ReleaseSlateResources(bReleaseChildren);
 }
