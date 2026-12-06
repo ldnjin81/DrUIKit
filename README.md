@@ -83,7 +83,9 @@ A style is any enabled plugin with `Tokens/tokens.json` (design tokens, light an
 
 ## Gallery
 
-Open `L_DrUIGallery` from `UISample/Glass` (the host's default map) to see every component on tabbed pages; the dropdown next to the tabs changes the style. When you add a component, add it to a gallery page and to `UDrGlassGallery::CoveredClasses()` in the same change; otherwise `DrUIGlass.Gallery.CoversAllKitWidgets` fails. Running with `-game -DrUIGalleryCapture -RenderOffscreen` captures every style × light/dark × page into `Saved/Screenshots` and exits (`-DrUIGalleryStyles=glass,flat` limits the styles). `-DrUIGamepadTour` instead feeds synthetic gamepad input through the Gamepad page and the console game menu and captures each step (`DrUITour_*.png`).
+Open `L_DrUIGallery` from `UISample/Glass` (the host's default map) to see every component on tabbed pages. The dropdown next to the tabs changes the style. When you add a component, add it to a gallery page and to `UDrGlassGallery::CoveredClasses()` in the same change so that `DrUIGlass.Gallery.CoversAllKitWidgets` passes.
+
+Run with `-game -DrUIGalleryCapture -RenderOffscreen` to capture the pages, transparency samples, and five overlays into `Saved/Screenshots`. The run ends with one console menu image per style and light/dark mode, with the first menu row focused (`DrUIGallery_console_<style>-<light|dark>.png`). `-DrUIGalleryStyles=glass,flat` limits the page and console menu captures to those styles. Run with `-DrUIGamepadTour` to feed synthetic gamepad input through the Gamepad page and the console game menu and capture each step (`DrUITour_*.png`).
 
 | Selection (dark) | Game (pie menu, cooldown, feed) |
 | --- | --- |

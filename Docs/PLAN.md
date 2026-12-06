@@ -68,7 +68,7 @@
 - 게임 UI 스타일(2026-11-16): 판타지 RPG(`UISample/Fantasy`), SF 홀로그램(`SciFi`, 반투명·흐림), 사이버펑크 네온(`Cyber`), 캐주얼 모바일(`Casual`), 다크 판타지(`DarkFantasy`). 역시 토큰만(색·모서리·그림자·흐림·글자 간격·굵기), 글꼴은 Pretendard·Roboto·DroidSansMono를 빌려 쓴다. 스타일이 열 개라 갤러리 스타일 선택을 드롭다운으로 바꿨다. 판타지용 세리프·SF용 각진 글꼴은 새 글꼴(승인 필요)이 있어야 한다.
 - 스타일 그림(2026-11-16): `style.json`의 `images`로 색 토큰 대신 그림. `ground`는 화면 바탕(cover), 그 밖의 토큰은 그 토큰으로 채우는 `UDrSurface`를 9분할로(얇은 표면이면 테두리 그림을 줄여 그림, 흐림·반사광 끔). 판타지 RPG·다크 판타지에 바탕 그림(FLUX.1 schnell)과 패널·카드 테두리(절차적), 새 스타일 양피지(`Parchment`, 찢긴 종이 패널·서재 책상 바탕). 만드는 법은 `Tools/style-images/`. 같은 날 보완: 나눔명조(OFL)를 받아 세 스타일 글자를 명조로, 그림에 내용 안전 여백(`padding`), 9분할을 정점으로 직접 그림(슬레이트 Box는 여백을 텍스처 픽셀로 잡아 배율을 무시), 카드(glass-strong)를 패널과 같은 질감으로, 양피지 상자는 선 없는 종이.
 - 글꼴: 플랫은 엔진 Roboto + Pretendard(한글), 브루탈리즘·뉴모피즘은 Pretendard(Glass 플러그인 것을 빌려 씀), 레트로는 엔진 DroidSansMono + DroidSansFallback(한글). 새로 받은 글꼴은 없다.
-- 갤러리: 탭 줄 오른쪽 스타일 전환. 캡처는 스타일 × 밝게·어둡게 × 페이지(`-DrUIGalleryStyles=`로 줄임). Glass 전용 바탕 색 덩어리는 다른 스타일에서 투명 토큰으로 사라진다.
+- 갤러리: 탭 줄 오른쪽에서 스타일을 전환한다. 자동 캡처는 스타일 × 밝게·어둡게 × 페이지, 투명도 예시, 오버레이 다섯 장 순으로 진행한다. 마지막에는 첫 행에 포커스를 준 콘솔 메뉴를 스타일과 모드마다 한 장씩 찍는다(`DrUIGallery_console_<style>-<light|dark>.png`). `-DrUIGalleryStyles=`는 페이지와 콘솔 메뉴의 스타일을 제한한다. Glass 전용 바탕 색 덩어리는 다른 스타일에서 투명 토큰으로 사라진다.
 - 테스트: `DrUIKit.Style.ParseCss`, `DrUIKit.Style.LoadedStylesComplete`(모든 스타일·테마가 첫 스타일의 토큰을 모두 가짐, 본문 글꼴), `DrUIKit.Core.Surface.ThemeStrokeWidth`.
 - 버튼 이미지 세트(`DrUIGlyphImages`, 플러그인 `Glyphs/glyphs.json`): 실행 중 PNG → 텍스처, order 우선순위, 세트별 색 입히기·고유색(`_brand`) 세트, 없는 키는 벡터. 샘플 `UISample/Prompts/DrUIPromptsKenney`(Kenney CC0, 157개). 출시 게임은 플랫폼 공식 이미지로 비공개 세트.
 - 남은 것: 패키지에 넣을 때 토큰 전용 스타일 플러그인(과 이미지 세트 플러그인)은 `RuntimeDependencies`를 둘 모듈이 없어 게임 쪽에서 함께 넣어야 한다. 뉴모피즘의 눌린(안쪽 그림자) 모양, 픽셀 글꼴(다운로드 승인 필요)은 아직 없다.

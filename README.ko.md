@@ -89,7 +89,9 @@
 | 확인 대화상자(모달 층) | 표현(빈 화면·글자 등장·데이터) |
 | ![확인 대화상자](Docs/images/dialog-light.jpg) | ![표현](Docs/images/expression-dark.jpg) |
 
-`UISample/Glass`의 `L_DrUIGallery`(호스트 기본 맵)를 열면 모든 부품이 탭별 페이지에 놓여 있고, 탭 줄 오른쪽에서 스타일을 바꾼다. 새 부품은 같은 작업에서 갤러리 페이지와 `UDrGlassGallery::CoveredClasses()`에 넣는다(빠뜨리면 `DrUIGlass.Gallery.CoversAllKitWidgets` 실패). `-game -DrUIGalleryCapture -RenderOffscreen`으로 실행하면 스타일 × 밝게·어둡게 × 페이지마다 `Saved/Screenshots`에 찍고 끝난다(`-DrUIGalleryStyles=glass,flat`으로 스타일을 줄일 수 있다). `-DrUIGamepadTour`로 실행하면 합성 패드 입력으로 게임패드 페이지와 콘솔 게임 메뉴를 돌며 단계마다 찍는다(`DrUITour_*.png`).
+`UISample/Glass`의 `L_DrUIGallery`(호스트 기본 맵)를 열면 모든 부품이 탭별 페이지에 놓여 있고, 탭 줄 오른쪽에서 스타일을 바꾼다. 새 부품은 같은 작업에서 갤러리 페이지와 `UDrGlassGallery::CoveredClasses()`에 넣는다(빠뜨리면 `DrUIGlass.Gallery.CoversAllKitWidgets` 실패).
+
+`-game -DrUIGalleryCapture -RenderOffscreen`으로 실행하면 페이지, 투명도 예시, 오버레이 다섯 장을 `Saved/Screenshots`에 저장한다. 마지막에는 스타일과 밝게·어둡게 모드마다 콘솔 메뉴 첫 행에 포커스를 준 상태로 한 장씩 찍는다(`DrUIGallery_console_<style>-<light|dark>.png`). `-DrUIGalleryStyles=glass,flat`을 주면 페이지와 콘솔 메뉴를 해당 스타일만 찍는다. `-DrUIGamepadTour`로 실행하면 합성 패드 입력으로 게임패드 페이지와 콘솔 게임 메뉴를 돌며 단계마다 찍는다(`DrUITour_*.png`).
 
 ## 검증
 
