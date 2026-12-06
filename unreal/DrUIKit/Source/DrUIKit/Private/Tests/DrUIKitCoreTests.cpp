@@ -19,6 +19,7 @@
 #include "Theme/DrUIStyle.h"
 #include "Theme/DrUIThemeSubsystem.h"
 #include "Widgets/DrToggle.h"
+#include "Widgets/DrButton.h"
 #include "Widgets/DrButtonPrompt.h"
 #include "Widgets/DrConfirmDialog.h"
 #include "Widgets/DrCooldown.h"
@@ -42,6 +43,7 @@
 #include "Widgets/DrSlider.h"
 #include "Widgets/DrStatus.h"
 #include "Widgets/DrTextReveal.h"
+#include "Widgets/DrText.h"
 #include "Widgets/DrSurface.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Spacer.h"
@@ -502,6 +504,48 @@ bool FDrUIButtonLabelContrastTest::RunTest(const FString&) {
       }
     }
   }
+  return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDrUIButtonErrorSignalTest, "DrUIKit.Style.ButtonErrorSignal", DrUIKitTestFlags)
+bool FDrUIButtonErrorSignalTest::RunTest(const FString&) {
+  UDrUIThemeSubsystem* Subsystem = UDrUIThemeSubsystem::Get();
+  if (!TestNotNull(TEXT("테마 서브시스템"), Subsystem)) return false;
+  const FName OriginalThemeId = Subsystem->GetTheme().ThemeId;
+  const FText Retry = FText::FromString(TEXT("다시 시도"));
+  int32 CheckedThemes = 0;
+  for (const FDrUIStyleInfo& Style : DrUIStyle::GetLoadedStyles()) {
+    for (FName ThemeId : Style.ThemeIds) {
+      const FString Id = ThemeId.ToString();
+      if (!TestTrue(Id + TEXT(" 테마 적용"), Subsystem->SetTheme(ThemeId))) continue;
+      ++CheckedThemes;
+      UDrButton* Button = NewObject<UDrButton>();
+      Button->Variant = EDrButtonVariant::Destructive;
+      Button->Initialize();
+      Button->SetLabel(FText::FromString(TEXT("삭제")));
+      UDrGlyph* Glyph = Button->WidgetTree->FindWidget<UDrGlyph>(TEXT("ErrorGlyph"));
+      const UDrText* Label = Button->WidgetTree->FindWidget<UDrText>(TEXT("LabelText"));
+      const UDrSurface* Surface = Button->WidgetTree->FindWidget<UDrSurface>(TEXT("Surface"));
+      if (!TestNotNull(Id + TEXT(" 오류 표시"), Glyph) ||
+          !TestNotNull(Id + TEXT(" 라벨"), Label) ||
+          !TestNotNull(Id + TEXT(" 채움 표면"), Surface)) continue;
+      TestTrue(Id + TEXT(" 기본 상태에는 오류 표시가 없다"), Glyph->GetVisibility() == ESlateVisibility::Collapsed);
+
+      Button->SetError(true, Retry);
+      TestTrue(Id + TEXT(" 오류 상태에 느낌표 표시"), Glyph->GetVisibility() == ESlateVisibility::HitTestInvisible && Glyph->Shape == EDrGlyphShape::Alert);
+      TestTrue(Id + TEXT(" 다시 시도 문구 보존"), Label->GetText().EqualTo(Retry));
+      const UDrUITheme& Theme = Subsystem->GetTheme();
+      const FLinearColor Fill = Surface->ResolveFill();
+      TestTrue(Id + TEXT(" 배경의 영향을 받지 않는 채움"), Fill.A == 1.f && !Surface->HasFillImage());
+      TestTrue(Id + TEXT(" 오류 라벨 대비 4.5:1"), DrUIContrast::Ratio(Theme.GetColor(Label->ColorToken), Fill) >= 4.5f);
+      TestTrue(Id + TEXT(" 오류 표시 대비 3:1"), DrUIContrast::Ratio(Theme.GetColor(Glyph->ColorToken), Fill) >= 3.f);
+
+      Button->SetError(false, FText::GetEmpty());
+      TestTrue(Id + TEXT(" 오류 해제 뒤 표시를 숨긴다"), Glyph->GetVisibility() == ESlateVisibility::Collapsed);
+    }
+  }
+  Subsystem->SetTheme(OriginalThemeId);
+  TestTrue(TEXT("현재 샘플의 22개 테마 이상 검사"), CheckedThemes >= 22);
   return true;
 }
 
